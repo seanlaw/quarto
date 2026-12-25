@@ -2,15 +2,15 @@
 // four bits are its traits. Players are 0 and 1.
 
 export const TRAITS = [
-  { name: 'Color', off: 'yellow', on: 'blue', offAll: 'are yellow', onAll: 'are blue' },
+  { name: 'Wood', off: 'light', on: 'dark', offAll: 'are light', onAll: 'are dark' },
   { name: 'Height', off: 'short', on: 'tall', offAll: 'are short', onAll: 'are tall' },
-  { name: 'Eyes', off: 'two-eyed', on: 'one-eyed', offAll: 'have two eyes', onAll: 'have one eye' },
-  { name: 'Horns', off: 'hornless', on: 'horned', offAll: 'have no horns', onAll: 'have horns' },
+  { name: 'Shape', off: 'hexagon', on: 'triangle', offAll: 'are hexagons', onAll: 'are triangles' },
+  { name: 'Hole', off: 'no hole', on: 'a hole', offAll: 'have no hole', onAll: 'have a hole' },
 ];
 
 export const describe = (p) => {
   const word = (i) => (p & (1 << i) ? TRAITS[i].on : TRAITS[i].off);
-  return `${word(1)} ${word(0)}, ${word(2)}, ${word(3)}`;
+  return `${word(1)} ${word(0)} ${word(2)} with ${word(3)}`;
 };
 
 const four = [0, 1, 2, 3];
@@ -27,7 +27,8 @@ const throughCell = (groups) =>
 const BY_CELL = { line: throughCell(LINES), square: throughCell([...LINES, ...SQUARES]) };
 export const groupsThrough = (cell, squares) => BY_CELL[squares ? 'square' : 'line'][cell];
 
-export const DEFAULT_RULES = { squares: false, autoCall: false, mask: 15 };
+// own: players choose the piece they place, instead of their opponent.
+export const DEFAULT_RULES = { squares: false, autoCall: false, mask: 15, own: true };
 
 // Bit masks of the traits all four pieces have, and all four lack.
 export function shared(board, group, mask = 15) {
@@ -57,9 +58,11 @@ export function explain(board, group, mask) {
 }
 
 // phase: give (turn picks a piece for the other player), place (turn places
-// hand), last (board full, final chance to call), over.
+// hand), last (board full, final chance to call), over. With the own rule, pick
+// (turn chooses a piece) replaces give, and done is the chance to call a line
+// before ending the turn.
 export const newGame = (first, rules = DEFAULT_RULES) => ({
-  rules, board: Array(16).fill(null), hand: null, turn: first, phase: 'give',
+  rules, board: Array(16).fill(null), hand: null, turn: first, phase: rules.own ? 'pick' : 'give',
   last: null, passes: 0, winner: null, wins: [],
 });
 
@@ -71,16 +74,24 @@ export function give(s, piece) {
   return { ...s, hand: piece, turn: 1 - s.turn, phase: 'place' };
 }
 
+// Choose your own piece, or swap it for another before placing it.
+export function pick(s, piece) {
+  const open = s.phase === 'pick' || (s.phase === 'place' && s.rules.own);
+  return open && available(s).includes(piece) ? { ...s, hand: piece, phase: 'place' } : s;
+}
+
+export const endTurn = (s) => (s.phase === 'done' ? { ...s, turn: 1 - s.turn, phase: 'pick' } : s);
+
 export function place(s, cell) {
   if (s.phase !== 'place' || s.board[cell] !== null) return s;
   const board = s.board.slice();
   board[cell] = s.hand;
   const full = !board.includes(null);
-  const next = { ...s, board, hand: null, last: cell, phase: full ? 'last' : 'give' };
+  const next = { ...s, board, hand: null, last: cell, phase: full ? 'last' : s.rules.own ? 'done' : 'give' };
   if (!s.rules.autoCall) return next;
   const called = call(next);
   if (called !== next) return called;
-  return full ? { ...next, phase: 'over' } : next;
+  return full ? { ...next, phase: 'over' } : endTurn(next);
 }
 
 // Only the newest piece can make a line, and the line can be called until the

@@ -1,16 +1,16 @@
-# Oddkin
+# Wooden four-in-a-row game
 
-A React board game for two, or one against the computer. Sixteen creatures,
-four two-way traits, and your opponent chooses what you have to place.
+A React board game for two people on one screen. Sixteen wooden pieces,
+four two-way traits. Choose your own piece each turn, or play the harder way,
+where your opponent chooses it for you.
 
     npm install
     npm run dev      # play locally
-    npm test         # rules and computer-player tests
+    npm test         # rules tests
     npm run build    # static site in dist/
 
 - `src/game.js`: the rules, as pure functions
-- `src/ai.js`: the computer player
-- `src/App.jsx`, `src/Creature.jsx`, `src/style.css`: the interface
+- `src/App.jsx`, `src/Piece.jsx`, `src/style.css`: the interface
 
 ## Deploying to GitHub Pages
 
