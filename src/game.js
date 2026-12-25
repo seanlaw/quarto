@@ -59,8 +59,7 @@ export function explain(board, group, mask) {
 
 // phase: give (turn picks a piece for the other player), place (turn places
 // hand), last (board full, final chance to call), over. With the own rule, pick
-// (turn chooses a piece) replaces give, and done is the chance to call a line
-// before ending the turn.
+// (turn chooses a piece) replaces give.
 export const newGame = (first, rules = DEFAULT_RULES) => ({
   rules, board: Array(16).fill(null), hand: null, turn: first, phase: rules.own ? 'pick' : 'give',
   last: null, passes: 0, winner: null, wins: [],
@@ -80,27 +79,31 @@ export function pick(s, piece) {
   return open && available(s).includes(piece) ? { ...s, hand: piece, phase: 'place' } : s;
 }
 
-export const endTurn = (s) => (s.phase === 'done' ? { ...s, turn: 1 - s.turn, phase: 'pick' } : s);
-
 export function place(s, cell) {
   if (s.phase !== 'place' || s.board[cell] !== null) return s;
   const board = s.board.slice();
   board[cell] = s.hand;
   const full = !board.includes(null);
-  const next = { ...s, board, hand: null, last: cell, phase: full ? 'last' : s.rules.own ? 'done' : 'give' };
+  const next = { ...s, board, hand: null, last: cell, phase: full ? 'last' : 'give' };
+  // Under the own rule the turn passes straight away.
+  if (s.rules.own && !full) Object.assign(next, { phase: 'pick', turn: 1 - s.turn });
   if (!s.rules.autoCall) return next;
   const called = call(next);
   if (called !== next) return called;
-  return full ? { ...next, phase: 'over' } : endTurn(next);
+  return full ? { ...next, phase: 'over' } : next;
 }
 
 // Only the newest piece can make a line, and the line can be called until the
 // next piece goes down. So whoever placed it has first chance, then the other.
 export const callable = (s) => (s.phase === 'over' ? [] : winsAt(s.board, s.last, s.rules));
 
+// Who a call counts for. Under the own rule that is still the player who just
+// placed, until the other player takes a piece.
+export const caller = (s) => (s.phase === 'pick' ? 1 - s.turn : s.turn);
+
 export function call(s) {
   const wins = callable(s);
-  return wins.length ? { ...s, phase: 'over', winner: s.turn, wins } : s;
+  return wins.length ? { ...s, phase: 'over', winner: caller(s), wins } : s;
 }
 
 // With the board full, each player in turn may call or let it go.

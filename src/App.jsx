@@ -1,10 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import Piece from './Piece.jsx';
-import { DEFAULT_RULES, TRAITS, available, call, describe, endTurn, explain, give, newGame, pass, pick, place } from './game.js';
+import { DEFAULT_RULES, TRAITS, available, call, caller, describe, explain, give, newGame, pass, pick, place } from './game.js';
 
 const STORE = 'wooden-four-v1';
 const load = () => {
-  try { return JSON.parse(localStorage.getItem(STORE)); } catch { return null; }
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORE));
+    // An earlier version waited for players to end their turn.
+    if (saved?.game.phase === 'done') Object.assign(saved.game, { phase: 'pick', turn: 1 - saved.game.turn });
+    return saved;
+  } catch { return null; }
 };
 const coin = () => (Math.random() < 0.5 ? 0 : 1);
 const fresh = (rules, score = [0, 0]) => ({ game: newGame(coin(), rules), past: [], score });
@@ -83,10 +88,11 @@ export default function App() {
         <div className="act">
           {over && <button id="again" className="main" onClick={() => restart(game.rules)}>Play again</button>}
           {!over && !game.rules.autoCall && (
-            <button id="call" className="main" disabled={game.last === null} onClick={tryCall}>Call four!</button>
+            <button id="call" className="main" disabled={game.last === null} onClick={tryCall}>
+              Call four!{game.last !== null && <small>for {NAMES[caller(game)]}</small>}
+            </button>
           )}
           {game.phase === 'last' && <button id="pass" onClick={() => advance(pass(game))}>No four here</button>}
-          {game.phase === 'done' && <button id="end" onClick={() => advance(endTurn(game))}>End turn</button>}
         </div>
       </section>
 
@@ -142,7 +148,7 @@ export default function App() {
           : <p>You never choose your own piece. Your opponent hands you one, you place it on any empty spot, then you pick the next one for them.</p>}
         {game.rules.autoCall
           ? <p>The first four alike wins, and the game spots it for you.</p>
-          : <p>Spot four alike? Press “Call four!” before you {game.rules.own ? 'end your turn' : 'hand over the next piece'}. If you miss it, your opponent can call it and win, until they place their piece. After that the row no longer counts.</p>}
+          : <p>Spot four alike? Press “Call four!” before {game.rules.own ? 'your opponent takes a piece' : 'you hand over the next piece'}. If you miss it, your opponent can call it and win, until they place that piece. After that the row no longer counts.</p>}
         <p>Under New game you can change who chooses the pieces, count 2×2 squares, or have wins spotted for you.</p>
         <p>If the board fills up and nobody calls, it’s a draw. Each game starts with a random player.</p>
         <form method="dialog"><button className="main">Got it</button></form>
@@ -162,10 +168,11 @@ function message(game) {
       const why = [...new Set(game.wins.flatMap((g) => explain(game.board, g, mask)))];
       return [`${NAMES[game.winner]} wins!`, `All four ${why.join(' and ')}.`];
     }
-    case 'pick': return [`${me}: choose your piece`, 'Take any piece you like, then place it.'];
+    case 'pick': return [`${me}: choose your piece`, game.last === null || game.rules.autoCall
+      ? 'Take any piece you like, then place it.'
+      : `${NAMES[caller(game)]} can still call four until you take one.`];
     case 'give': return [`${me}: choose for ${NAMES[1 - game.turn]}`, 'Hand over a piece that won’t help them win.'];
     case 'place': return [`${me}: place this piece`, own ? 'Pick an empty spot, or swap it for another piece.' : 'Pick any empty spot on the board.'];
-    case 'done': return [`${me}: four alike?`, 'Call it now, or end your turn.'];
     default: return [`${me}: last chance to call`, 'The board is full. Is there a four through the last piece?'];
   }
 }

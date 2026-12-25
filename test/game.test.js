@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { DEFAULT_RULES, available, call, callable, endTurn, explain, give, newGame, pass, pick, place } from '../src/game.js';
+import { DEFAULT_RULES, available, call, callable, explain, give, newGame, pass, pick, place } from '../src/game.js';
 
 // Most tests use the rule where your opponent chooses your piece.
 const rules = (r) => ({ ...DEFAULT_RULES, own: false, ...r });
@@ -79,7 +79,6 @@ test('random games stay legal and finish under every rule set', () => {
           pick: () => pick(s, any(available(s))),
           give: () => give(s, any(available(s))),
           place: () => place(s, any(spots)),
-          done: () => (Math.random() < 0.5 ? call(s) : s) === s ? endTurn(s) : call(s),
           last: () => pass(s),
         }[s.phase]();
         assert.notEqual(next, s);
@@ -92,14 +91,12 @@ test('random games stay legal and finish under every rule set', () => {
     }
 });
 
-test('choosing your own piece: pick, swap, place, then end the turn', () => {
+test('choosing your own piece: pick, swap, place, and the turn passes', () => {
   let s = pick(newGame(0, rules({ own: true })), 7);
   assert.deepEqual([s.turn, s.phase, s.hand], [0, 'place', 7]);
   s = pick(s, 8);
   assert.deepEqual([s.hand, available(s).includes(7)], [8, true]);
   s = place(s, 4);
-  assert.deepEqual([s.turn, s.phase], [0, 'done']);
-  s = endTurn(s);
   assert.deepEqual([s.turn, s.phase], [1, 'pick']);
   assert.equal(pick(newGame(0, rules()), 3).hand, null, 'not allowed under the usual rule');
 });
@@ -108,7 +105,8 @@ test('choosing your own piece: a missed line can still be stolen', () => {
   const own = { own: true };
   const made = place(at(threeDark, { hand: 1, phase: 'place', turn: 1 }, own), 3);
   assert.equal(call(made).winner, 1);
-  const missed = pick(endTurn(made), 0);
+  assert.equal(made.turn, 0, 'the turn has already passed');
+  const missed = pick(made, 0);
   assert.equal(call(missed).winner, 0);
   assert.equal(callable(place(missed, 15)).length, 0);
   const auto = place(at({}, { hand: 1, phase: 'place', turn: 1 }, { ...own, autoCall: true }), 3);
